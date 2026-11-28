@@ -212,9 +212,10 @@ function routeMenu(){
   let h='<div class="sec">Saját útvonal</div>';
   h+=`<button class="ritem" data-r="planNew"><span class="badges"><span class="badge">${badge('-')}</span></span><span>Új útvonal tervezése<small>Pontok összekötése a saját sorrendedben</small></span></button>`;
   if(PLAN.wps.length>1)h+=`<button class="ritem${cur==='plan'?' on':''}" data-r="plan"><span class="badges"><span class="badge">${badge('Z')}</span></span><span>Utolsó saját útvonal<small>${PLAN.wps.map(w=>w.name).join(' → ').replace(/[<&>]/g,'')}</small></span></button>`;
-  h+='<div class="sec">A leírás útvonalai</div>';
-  for(const k in ROUTES){const syms=[...new Set(ORDER[k].map(x=>SEGS.find(s=>s.k===x).sym))];const len=ORDER[k].reduce((a,x)=>a+SEGS.find(s=>s.k===x).len,0);
-    h+=`<button class="ritem${cur===k?' on':''}" data-r="${k}"><span class="badges">${syms.slice(0,3).map(s=>`<span class="badge">${badge(s)}</span>`).join('')}</span><span>${ROUTES[k][0]}<small>kb. ${fmtD(len)}</small></span></button>`;}
+  const GROUPS=[['Feljutás gyalog',['g1','g2','g3']],['Feljutás sível (fókával)',['g2','s2']],['Lesiklás sível',['d1','d2','d3']]];
+  for(const [gt,ks] of GROUPS){h+=`<div class="sec">${gt}</div>`;
+  for(const k of ks){const syms=[...new Set(ORDER[k].map(x=>SEGS.find(s=>s.k===x).sym))];const len=ORDER[k].reduce((a,x)=>a+SEGS.find(s=>s.k===x).len,0);
+    h+=`<button class="ritem${cur===k?' on':''}" data-r="${k}"><span class="badges">${syms.slice(0,3).map(s=>`<span class="badge">${badge(s)}</span>`).join('')}</span><span>${ROUTES[k][0]}<small>kb. ${fmtD(len)}</small></span></button>`;}}
   h+=`<button class="ritem${!cur?' on':''}" data-r="none"><span class="badges"></span><span>Szabad mód<small>Csak a helyzetem és a közeli jelzések</small></span></button>`;
   openModal('Útvonal választása',h);
   $('mBody').querySelectorAll('.ritem').forEach(b=>b.onclick=()=>{const r=b.dataset.r;$('modal').hidden=true;
