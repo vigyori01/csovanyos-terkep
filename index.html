@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f5130">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Csóványos">
+<title>Csóványos – túranavigátor</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map"></div>
+
+<div id="topbar">
+  <button id="routeBtn" class="pill"><span id="routeDot" class="rdot"></span><span id="routeName">Válassz útvonalat</span><span class="chev">▾</span></button>
+</div>
+
+<div id="fabs">
+  <button id="btnLayers" class="fab" aria-label="Alaptérkép">
+    <svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5Zm-10 9 10 5 10-5M2 16l10 5 10-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
+  <button id="btnWake" class="fab" aria-label="Képernyő ébren tartása" title="Képernyő ébren tartása">
+    <svg viewBox="0 0 24 24"><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+  <button id="btnLocate" class="fab big" aria-label="Hol vagyok?">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5" fill="currentColor"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+</div>
+
+<div id="sheet">
+  <div id="grab"></div>
+  <div id="rtitle" class="rtitle" hidden>
+    <span class="rtl"><span class="rtk">Kiválasztott útvonal</span><b id="rtName"></b><small id="rtSub"></small></span>
+    <span class="rtb"><button id="rtChange">Másik</button><button id="rtClear" aria-label="Útvonal elengedése">✕</button></span>
+  </div>
+  <div id="nav">
+    <div id="offBanner" hidden></div>
+    <div class="now">
+      <div id="nowBadge" class="badge"></div>
+      <div class="nowTxt">
+        <div class="lbl">Kövesd</div>
+        <div id="nowName" class="big">–</div>
+        <div id="nowNote" class="note"></div>
+      </div>
+    </div>
+    <div id="next" class="next" hidden>
+      <div id="nextBadge" class="badge sm"></div>
+      <div class="nextTxt"><span id="nextDist" class="nd"></span> <span id="nextName"></span></div>
+    </div>
+    <div id="stats" class="stats"></div>
+    <div id="nearby" class="nearby" hidden></div>
+  </div>
+  <div id="prof"><svg id="psvg"></svg></div>
+</div>
+
+<div id="modal" hidden>
+  <div class="mcard">
+    <div class="mhead"><b id="mTitle">Útvonalak</b><button id="mClose" aria-label="Bezárás">✕</button></div>
+    <div id="mBody"></div>
+  </div>
+</div>
+
+<div id="planbar" hidden>
+  <div class="ptxt"><b>Útvonaltervező</b> <span id="pinfo">Koppints a térképre a pontokhoz!</span></div>
+  <div class="pb"><button id="pUndo">Vissza</button><button id="pClr">Törlés</button><button id="pDone" class="pri">Kész</button></div>
+</div>
+
+<div id="toast" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
