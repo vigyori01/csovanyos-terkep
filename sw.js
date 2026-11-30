@@ -1,4 +1,4 @@
-const V='csov-v2';
+const V='csov-v3';
 const SHELL=['./','index.html','style.css','app.js','data.js','manifest.webmanifest','icon-192.png','icon-512.png',
  'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css','https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'];
 const TILE=/tile\.opentopomap\.org|basemaps\.cartocdn\.com|tile\.openstreetmap\.org|tile\.waymarkedtrails\.org|cdnjs\.cloudflare\.com/;

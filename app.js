@@ -141,7 +141,7 @@ function snap(q){
 function bearingTxt(a,b){const y=(b[1]-a[1])*Math.cos(a[0]*Math.PI/180),x=b[0]-a[0];let deg=(Math.atan2(y,x)*180/Math.PI+360)%360;return ['É','ÉK','K','DK','D','DNy','Ny','ÉNy'][Math.round(deg/45)%8];}
 function nextChange(i,cur){
   const P=ROUTE.pts;
-  for(let j=i+1;j<P.length;j++){if(P[j].sym!==cur){
+  for(let j=i+1;j<P.length;j++){if(P[j].sym===cur&&P[j].lab!==P[j-1].lab&&P[j].note)return {j,sym:P[j].sym,note:P[j].note,d:P[j-1].d};if(P[j].sym!==cur){
     let k=j;while(k<P.length&&P[k].sym===P[j].sym)k++;const runLen=(P[Math.min(k,P.length-1)].d-P[j-1].d);
     if(runLen<50&&k<P.length){cur=cur;j=k-1;continue;}
     return {j,sym:P[j].sym,note:P[j].note,d:P[j-1].d};}}
@@ -212,7 +212,7 @@ function routeMenu(){
   let h='<div class="sec">Saját útvonal</div>';
   h+=`<button class="ritem" data-r="planNew"><span class="badges"><span class="badge">${badge('-')}</span></span><span>Új útvonal tervezése<small>Pontok összekötése a saját sorrendedben</small></span></button>`;
   if(PLAN.wps.length>1)h+=`<button class="ritem${cur==='plan'?' on':''}" data-r="plan"><span class="badges"><span class="badge">${badge('Z')}</span></span><span>Utolsó saját útvonal<small>${PLAN.wps.map(w=>w.name).join(' → ').replace(/[<&>]/g,'')}</small></span></button>`;
-  const GROUPS=[['Feljutás gyalog',['g1','g2','g3']],['Feljutás sível (fókával)',['g2','s2']],['Lesiklás sível',['d1','d2','d3']]];
+  const GROUPS=[['Feljutás gyalog',['g1','g2','g3']],['Feljutás sível (fókával)',['g2','s2']],['Lesiklás sível',['d1','d2','d3']],['Lesízés 860 m-ről (Nagy-Hideg-hegy)',['hj','hx','h2','hp']]];
   for(const [gt,ks] of GROUPS){h+=`<div class="sec">${gt}</div>`;
   for(const k of ks){const syms=[...new Set(ORDER[k].map(x=>SEGS.find(s=>s.k===x).sym))];const len=ORDER[k].reduce((a,x)=>a+SEGS.find(s=>s.k===x).len,0);
     h+=`<button class="ritem${cur===k?' on':''}" data-r="${k}"><span class="badges">${syms.slice(0,3).map(s=>`<span class="badge">${badge(s)}</span>`).join('')}</span><span>${ROUTES[k][0]}<small>kb. ${fmtD(len)}</small></span></button>`;}}
