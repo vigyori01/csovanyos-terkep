@@ -227,6 +227,7 @@ $('rtChange').onclick=routeMenu;
 $('btnLayers').onclick=()=>{
   let h='<div class="sec">Alaptérkép</div><div class="lay">'+Object.keys(LAYERS).map(k=>`<button data-l="${k}" class="${k===curLayer?'on':''}">${LNAMES[k]}</button>`).join('')+'</div>';
   h+=`<div class="sec">Rétegek</div><div class="lay"><button data-w="1" class="${map.hasLayer(wmt)?'on':''}">Turistajelzések (Waymarked Trails)</button></div>`;
+  h+='<div class="sec">Verzió</div><p style="font-size:13px;color:#4a554f;margin:0">'+APP_VER+'</p>';
   h+='<div class="sec">Offline használat</div><p style="font-size:13px;color:#4a554f;margin:0">Az app és a már megnézett térképrészletek az eszközön maradnak. Indulás előtt, wifin nézd végig a túra környékét a használni kívánt nagyításokon – így térerő nélkül is látszik a térkép. A GPS internet nélkül is működik.</p>';
   openModal('Térkép',h);
   $('mBody').querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{map.removeLayer(LAYERS[curLayer]);curLayer=b.dataset.l;LAYERS[curLayer].addTo(map);store.set('layer',curLayer);$('modal').hidden=true;});
@@ -346,6 +347,11 @@ if(saved&&ROUTES[saved])setRoute(buildDescribed(saved),true);
 else if(saved==='plan'&&PLAN.wps.length>1)planBuildRoute(true);
 else{setRoute(null);map.fitBounds(L.latLngBounds(SEGS.flatMap(s=>s.e.map(q=>[q[0],q[1]]))),{padding:[20,20]});}
 fitSheet();addEventListener('resize',fitSheet);
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+const APP_VER='2026.11.30 – Nagy-Hideg-hegyi síutakkal';
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+  const hadCtrl=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtrl&&!reloaded){reloaded=true;location.reload();}});
+  navigator.serviceWorker.register('sw.js').then(r=>{r.update();document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update();});}).catch(()=>{});
+}
 if(navigator.permissions)navigator.permissions.query({name:'geolocation'}).then(p=>{if(p.state==='granted'){startGeo();}}).catch(()=>{});
 }
