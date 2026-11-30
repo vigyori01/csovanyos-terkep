@@ -1,4 +1,4 @@
-const V='csov-v3';
+const V='csov-v4';
 const SHELL=['./','index.html','style.css','app.js','data.js','manifest.webmanifest','icon-192.png','icon-512.png',
  'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css','https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'];
 const TILE=/tile\.opentopomap\.org|basemaps\.cartocdn\.com|tile\.openstreetmap\.org|tile\.waymarkedtrails\.org|cdnjs\.cloudflare\.com/;
@@ -11,5 +11,5 @@ self.addEventListener('fetch',e=>{
     e.respondWith(caches.open('csov-tiles').then(async c=>{const hit=await c.match(e.request);if(hit)return hit;
       try{const r=await fetch(e.request);if(r.ok||r.type==='opaque'){c.put(e.request,r.clone());if(Math.random()<.02)trim();}return r;}catch(err){return hit||Response.error();}}));return;}
   if(u.origin===location.origin){ /* app: előbb a hálózat, offline a gyorsítótár */
-    e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(V).then(c=>c.put(e.request,cp));return r;}).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||caches.match('index.html'))));}
+    e.respondWith(fetch(e.request,{cache:'no-cache'}).then(r=>{const cp=r.clone();caches.open(V).then(c=>c.put(e.request,cp));return r;}).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||caches.match('index.html'))));}
 });
