@@ -244,6 +244,55 @@ async function wake(on){
 $('btnWake').onclick=()=>wake(!$('btnWake').classList.contains('on'));
 document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&$('btnWake').classList.contains('on')&&(!wakeLock||wakeLock.released)){try{wakeLock=await navigator.wakeLock.request('screen');}catch(e){}}});
 
+
+/* ---- Magassági adatok: helyi adatok + tartós gyorsítótár + Open-Meteo, türelmes újrapróbálással ---- */
+const ELEV=(()=>{
+  const LS='csov_elev_v2';let cache={};try{cache=JSON.parse(localStorage.getItem(LS)||'{}');}catch(e){}
+  const save=()=>{try{const ks=Object.keys(cache);if(ks.length>30000)ks.slice(0,ks.length-25000).forEach(k=>delete cache[k]);localStorage.setItem(LS,JSON.stringify(cache));}catch(e){}};
+  const key=(la,lo)=>la.toFixed(4)+','+lo.toFixed(4);
+  /* a leírt útvonalak beépített magasságai, rácsba rendezve */
+  const grid=new Map();const gk=(la,lo)=>Math.floor(la*500)+'_'+Math.floor(lo*350);
+  SEGS.forEach(s=>s.e.forEach(q=>{const k=gk(q[0],q[1]);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(q);}));
+  function local(la,lo){const a=Math.floor(la*500),b=Math.floor(lo*350);let best=null,bd=30;
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const arr=grid.get((a+i)+'_'+(b+j));if(!arr)continue;for(const q of arr){const d=dm([la,lo],q);if(d<bd){bd=d;best=q[2];}}}return best;}
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  async function om(keys){
+    const r=await fetch('https://api.open-meteo.com/v1/elevation?latitude='+keys.map(k=>k.split(',')[0]).join(',')+'&longitude='+keys.map(k=>k.split(',')[1]).join(','));
+    let j=null;try{j=await r.json();}catch(e){}
+    if(!r.ok||!j||!j.elevation){const e=new Error('om');e.rate=r.status===429||/limit/i.test((j&&j.reason)||'');throw e;}
+    j.elevation.forEach((z,i)=>{if(z!=null&&isFinite(z))cache[keys[i]]=Math.round(z);});
+  }
+  /* pts: [{lat,lon}] → minden ponthoz z; onStatus(szöveg) a várakozásról; isStale() → true, ha már nem kell */
+  async function fill(pts,onStatus,isStale){
+    const need=new Set();
+    pts.forEach(p=>{const l=local(p.lat,p.lon);if(l!=null){p.z=l;return;}const k=key(p.lat,p.lon);if(k in cache)p.z=cache[k];else{p.z=null;need.add(k);}});
+    const list=[...need];
+    for(let i=0;i<list.length;i+=100){
+      const c=list.slice(i,i+100);let ok=false;
+      for(let t=0;t<3&&!ok;t++){
+        if(isStale&&isStale())return false;
+        try{await om(c);ok=true;}
+        catch(e){const wait=e.rate?65:8*(t+1);
+          for(let s=wait;s>0;s--){if(isStale&&isStale())return false;onStatus&&onStatus(`Magassági adatok: a szolgáltató most korlátozza a lekéréseket – ${s} mp múlva újrapróbálom…`);await sleep(1000);}}
+      }
+      if(ok&&i+100<list.length)await sleep(600);
+    }
+    save();
+    pts.forEach(p=>{if(p.z==null){const k=key(p.lat,p.lon);if(k in cache)p.z=cache[k];}});
+    /* hiányzó pontok kitöltése a szomszédokból */
+    const known=pts.filter(p=>p.z!=null).length;
+    if(known<2||known<pts.length*0.7)return false;
+    let last=-1;
+    for(let i=0;i<pts.length;i++){if(pts[i].z==null)continue;
+      if(last<0){for(let k=0;k<i;k++)pts[k].z=pts[i].z;}
+      else if(i-last>1){for(let k=last+1;k<i;k++){const t=(k-last)/(i-last);pts[k].z=Math.round(pts[last].z+(pts[i].z-pts[last].z)*t);}}
+      last=i;}
+    for(let k=last+1;k<pts.length;k++)pts[k].z=pts[last].z;
+    return true;
+  }
+  return {fill};
+})();
+
 /* ====== útvonaltervező (OSM-hálózat, a leírt útvonalak előnyben) ====== */
 const BBOX='47.905,18.90,48.0,19.065';
 const OVERPASS=['https://overpass-api.de/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
@@ -332,13 +381,10 @@ async function planBuildRoute(fit){
   try{await addElevation(route);if(ROUTE===route){Object.assign(route,finishRoute('plan',name,route.pts));drawProfile();updateNav();}}catch(e){}
 }
 async function addElevation(route){
-  const P=route.pts,cache=store.get('elev',{});const key=p=>p.lat.toFixed(4)+','+p.lon.toFixed(4);
-  const need=[...new Set(P.map(key).filter(k=>!(k in cache)))];
-  for(let i=0;i<need.length;i+=100){const c=need.slice(i,i+100);
-    const r=await fetch('https://api.open-meteo.com/v1/elevation?latitude='+c.map(k=>k.split(',')[0]).join(',')+'&longitude='+c.map(k=>k.split(',')[1]).join(','));
-    const j=await r.json();if(!j.elevation)throw 0;j.elevation.forEach((z,k)=>cache[c[k]]=Math.round(z));}
-  const ks=Object.keys(cache);if(ks.length>20000)ks.slice(0,ks.length-15000).forEach(k=>delete cache[k]);
-  store.set('elev',cache);P.forEach(p=>p.z=cache[key(p)]);
+  const ok=await ELEV.fill(route.pts,txt=>{if(ROUTE===route)toast(txt,1200);},()=>ROUTE!==route);
+  if(!ok){if(ROUTE===route){toast('A magassági profil most nem érhető el – az útvonal és a navigáció ettől működik. 2 perc múlva újra megpróbálom.',5000);
+    setTimeout(()=>{if(ROUTE===route)addElevation(route).then(()=>{Object.assign(route,finishRoute(route.id,route.name,route.pts));drawProfile();updateNav();}).catch(()=>{});},120000);}
+    throw new Error('elev');}
 }
 
 /* ====== indulás ====== */
@@ -347,7 +393,7 @@ if(saved&&ROUTES[saved])setRoute(buildDescribed(saved),true);
 else if(saved==='plan'&&PLAN.wps.length>1)planBuildRoute(true);
 else{setRoute(null);map.fitBounds(L.latLngBounds(SEGS.flatMap(s=>s.e.map(q=>[q[0],q[1]]))),{padding:[20,20]});}
 fitSheet();addEventListener('resize',fitSheet);
-const APP_VER='2026.11.30 – Nagy-Hideg-hegyi síutakkal';
+const APP_VER='2026.12.02 – megbízhatóbb magassági adatok';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtrl&&!reloaded){reloaded=true;location.reload();}});
