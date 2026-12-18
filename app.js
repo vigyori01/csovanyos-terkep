@@ -1,10 +1,14 @@
 'use strict';
 {
 /* ====== alapok ====== */
-const {SEGS,ROUTES,ORDER,PTS,RAILS,MEAD}=DATA;
+const AREAS=DATA.areas;
+let AREA_ID=null,AREA=null,SEGS=[],ROUTES={},ORDER={},PTS=[],RAILS=[],MEAD=[];
+function setAreaData(id){AREA_ID=AREAS[id]?id:Object.keys(AREAS)[0];AREA=AREAS[AREA_ID];({SEGS,ROUTES,ORDER}=AREA);PTS=AREA.PTS||[];RAILS=AREA.RAILS||[];MEAD=AREA.MEAD||[];}
 const C={K:'#1a5fc8',Z:'#20893a',P:'#d12b20',S:'#e2ab00'};
 const LINE0={K:'#1a5fc8',Z:'#20893a',P:'#d12b20',S:'#e2ab00'};
-const lc=s=>(s&&LINE0[s[0]])||'#4d5550';
+const PISTE={b:'#1a5fc8',r:'#d12b20',k:'#17201b'};
+const lc=s=>!s?'#4d5550':s[0]==='@'?(PISTE[s[1]]||'#4d5550'):s==='^'?'#0f7a52':s==='~'?'#e07a10':(LINE0[s[0]]||'#4d5550');
+const dashOf=s=>s==='-'?'6 6':s==='?'?'1 7':s==='~'?'2 7':null;
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
 function dm(a,b){const k=Math.cos((a[0]+b[0])/2*Math.PI/180);return 6371000*Math.PI/180*Math.hypot((b[1]-a[1])*k,b[0]-a[0]);}
@@ -17,6 +21,9 @@ function badge(sym){
   let fg='';
   if(sym==='-')return '<svg viewBox="0 0 40 40"><rect x="1.5" y="1.5" width="37" height="37" rx="5" fill="#eef0ed" stroke="#9aa39d" stroke-width="1.5"/><path d="M8 20h24" stroke="#4d5550" stroke-width="4" stroke-dasharray="5 4" stroke-linecap="round"/></svg>';
   if(sym==='?')return '<svg viewBox="0 0 40 40"><rect x="1.5" y="1.5" width="37" height="37" rx="5" fill="#eef0ed" stroke="#9aa39d" stroke-width="1.5"/><text x="20" y="28" text-anchor="middle" font-size="22" font-weight="800" fill="#4d5550" font-family="system-ui,sans-serif">?</text></svg>';
+  if(sym[0]==='@'){const col=PISTE[sym[1]]||'#4d5550',ref=sym.slice(2).replace(/[<&>]/g,'');return `<svg viewBox="0 0 40 40"><rect x="1.5" y="1.5" width="37" height="37" rx="8" fill="${col}"/><text x="20" y="${ref.length>2?26:28}" text-anchor="middle" font-size="${ref.length>2?14:19}" font-weight="800" fill="#fff" font-family="system-ui,sans-serif">${ref||'⛷'}</text></svg>`;}
+  if(sym==='^')return '<svg viewBox="0 0 40 40"><rect x="1.5" y="1.5" width="37" height="37" rx="5" fill="#e3f3ea" stroke="#0f7a52" stroke-width="2"/><path d="M20 8 30 20h-6v12h-8V20h-6z" fill="#0f7a52"/></svg>';
+  if(sym==='~')return '<svg viewBox="0 0 40 40"><rect x="1.5" y="1.5" width="37" height="37" rx="5" fill="#fff4e6" stroke="#e07a10" stroke-width="2"/><path d="M20 7 34 32H6z" fill="#e07a10"/><rect x="18.5" y="15" width="3" height="9" fill="#fff"/><rect x="18.5" y="26" width="3" height="3" fill="#fff"/></svg>';
   if(!c)return badge('-');
   if(sh==='')fg=`<rect x="1.5" y="13.5" width="37" height="13" fill="${c}"/>`;
   else if(sh==='+')fg=`<rect x="15" y="6" width="10" height="28" fill="${c}"/><rect x="6" y="15" width="28" height="10" fill="${c}"/>`;
@@ -30,6 +37,9 @@ function badge(sym){
 function symName(sym){
   if(sym==='-')return 'Jelöletlen út';
   if(sym==='?')return 'Bizonytalan nyomvonal';
+  if(sym[0]==='@')return ({b:'Kék',r:'Piros',k:'Fekete'}[sym[1]]||'')+' pálya'+(sym.length>2?' ('+sym.slice(2)+')':'');
+  if(sym==='^')return 'Jelölt skitúra-nyomvonal';
+  if(sym==='~')return 'Jelöletlen terep – tájékozódj!';
   const col={K:'kék',Z:'zöld',P:'piros',S:'sárga'}[sym[0]]||'';
   const sh=sym.slice(1);
   const nm={'':'sáv','+':'kereszt','4':'négyzet','3':'háromszög','q':'kör','L':'rom (L)','X':'X – síút','T':'tanösvény (T)','M':'Mária-út (M)'}[sh]||sh;
@@ -49,14 +59,26 @@ const map=L.map('map',{zoomControl:false,maxZoom:18,attributionControl:true}).se
 let curLayer=store.get('layer','topo');if(!LAYERS[curLayer])curLayer='topo';LAYERS[curLayer].addTo(map);
 if(store.get('wmt',false))wmt.addTo(map);
 L.control.scale({imperial:false,position:'topleft'}).addTo(map);
-MEAD.forEach(m=>L.polygon(m,{color:'#5f9b3a',weight:1,fillColor:'#a6d27a',fillOpacity:.3,interactive:false}).addTo(map));
-RAILS.forEach(r=>L.polyline(r,{color:'#8a5a2b',weight:2,dashArray:'3 4',opacity:.6,interactive:false}).addTo(map));
-const baseLines=SEGS.map(s=>L.polyline(s.e.map(q=>[q[0],q[1]]),{color:lc(s.sym),weight:3.5,opacity:.55,dashArray:s.sym==='-'?'6 6':s.sym==='?'?'1 7':null,interactive:false}).addTo(map));
+const areaLayer=L.layerGroup().addTo(map);let baseLines=[];
+function drawArea(){
+areaLayer.clearLayers();
+MEAD.forEach(m=>L.polygon(m,{color:'#5f9b3a',weight:1,fillColor:'#a6d27a',fillOpacity:.3,interactive:false}).addTo(areaLayer));
+RAILS.forEach(r=>L.polyline(r,{color:'#8a5a2b',weight:2,dashArray:'3 4',opacity:.6,interactive:false}).addTo(areaLayer));
+baseLines=SEGS.map(s=>L.polyline(s.e.map(q=>[q[0],q[1]]),{color:lc(s.sym),weight:3.5,opacity:.55,dashArray:dashOf(s.sym),interactive:false}).addTo(map));
 PTS.forEach(([n,la,lo,d,dir])=>{
-  const cm=L.circleMarker([la,lo],{radius:5,color:'#17201b',weight:1.5,fillColor:'#fff',fillOpacity:1,bubblingMouseEvents:false}).addTo(map);
+  const cm=L.circleMarker([la,lo],{radius:5,color:'#17201b',weight:1.5,fillColor:'#fff',fillOpacity:1,bubblingMouseEvents:false}).addTo(areaLayer);
   cm.bindTooltip(n,{permanent:true,direction:dir,offset:dir==='left'?[-6,0]:dir==='right'?[6,0]:dir==='top'?[0,-6]:[0,6],className:'lbl2'});
   cm.on('click',()=>{if(PLAN.on)planAdd([la,lo],n);else toast(n+(d?' – '+d:''));});
 });
+}
+function switchArea(id,fit=true){
+  baseLines.forEach(l=>map.removeLayer(l));
+  if(PLAN.on)planEnd();
+  setAreaData(id);store.set('area',AREA_ID);NET=null;netLoading=null;
+  PLAN.wps=store.get('planWps_'+AREA_ID,[]);
+  drawArea();setRoute(null,false,false);
+  if(fit)map.fitBounds(L.latLngBounds(SEGS.flatMap(s=>s.e.map(q=>[q[0],q[1]]))),{padding:[30,30]});
+}
 const routeLayer=L.layerGroup().addTo(map);
 const planLayer=L.layerGroup().addTo(map);
 
@@ -68,6 +90,7 @@ function buildDescribed(id){
     if(raw.length){const last=raw[raw.length-1];if(dm(last,e[e.length-1])<dm(last,e[0]))e.reverse();}
     else if(segs.length>1){const nx=segs[1].e;const dn=q=>Math.min(dm(q,nx[0]),dm(q,nx[nx.length-1]));if(dn(e[0])<dn(e[e.length-1]))e.reverse();}
     e.forEach((q,i)=>{if(raw.length&&i===0&&dm(raw[raw.length-1],q)<2)return;raw.push([q[0],q[1],q[2],s]);});});
+  if((AREA.rev||[]).includes(id))raw.reverse();
   return finishRoute(id,ROUTES[id][0],raw.map(q=>({lat:q[0],lon:q[1],z:q[2],sym:q[3].sym,note:q[3].note,lab:q[3].lab})));
 }
 function finishRoute(id,name,pts){
@@ -84,7 +107,7 @@ function drawRoute(){
   const P=ROUTE.pts;
   L.polyline(P.map(p=>[p.lat,p.lon]),{color:'#fff',weight:10,opacity:.95,interactive:false}).addTo(routeLayer);
   let run=[P[0]];
-  const flush=()=>{if(run.length>1){const s=run[run.length-1].sym;L.polyline(run.map(p=>[p.lat,p.lon]),{color:lc(s),weight:6,dashArray:s==='-'?'9 7':s==='?'?'1 9':null,lineCap:'round',interactive:false}).addTo(routeLayer);}};
+  const flush=()=>{if(run.length>1){const s=run[run.length-1].sym;L.polyline(run.map(p=>[p.lat,p.lon]),{color:lc(s),weight:6,dashArray:s==='-'?'9 7':s==='?'?'1 9':s==='~'?'3 9':null,lineCap:'round',interactive:false}).addTo(routeLayer);}};
   for(let i=1;i<P.length;i++){if(P[i].sym!==run[run.length-1].sym&&run.length>1){flush();run=[P[i-1]];}run.push(P[i]);}flush();
   const arrowAt=[];for(let d=400;d<ROUTE.len;d+=600)arrowAt.push(d);
   arrowAt.forEach(d=>{const i=P.findIndex(p=>p.d>=d);if(i<1)return;const a=P[i-1],b=P[i];
@@ -93,11 +116,11 @@ function drawRoute(){
   L.circleMarker([P[0].lat,P[0].lon],{radius:7,color:'#fff',weight:2.5,fillColor:'#20893a',fillOpacity:1,interactive:false}).addTo(routeLayer);
   L.circleMarker([P[P.length-1].lat,P[P.length-1].lon],{radius:7,color:'#fff',weight:2.5,fillColor:'#c62f1f',fillOpacity:1,interactive:false}).addTo(routeLayer);
 }
-function setRoute(r,fit=true){
-  ROUTE=r;snapIdx=0;$('routeName').textContent=r?r.name:'Szabad mód – nincs útvonal';
+function setRoute(r,fit=true,save=true){
+  ROUTE=r;snapIdx=0;$('routeName').textContent=AREA.short+' · '+(r?r.name:'Szabad mód');
   $('routeDot').style.background=r?(r.id==='plan'?'#b0258a':ROUTES[r.id][1]):'#c9cfc6';
   $('rtitle').hidden=!r;if(r){$('rtName').textContent=r.name;$('rtSub').textContent=(r.id==='plan'?'Saját útvonal':'Leírt útvonal')+' · '+fmtD(r.len);}
-  store.set('route',r?(r.id==='plan'?'plan':r.id):null);
+  if(save)store.set('route_'+AREA_ID,r?(r.id==='plan'?'plan':r.id):null);
   drawRoute();drawProfile();updateNav();
   if(r&&fit)map.fitBounds(L.latLngBounds(r.pts.map(p=>[p.lat,p.lon])),{padding:[40,40]});
 }
@@ -209,15 +232,18 @@ $('mClose').onclick=()=>$('modal').hidden=true;
 $('modal').onclick=e=>{if(e.target.id==='modal')$('modal').hidden=true;};
 function routeMenu(){
   const cur=ROUTE?ROUTE.id:null;
-  let h='<div class="sec">Saját útvonal</div>';
+  let h='<div class="sec">Terület</div><div class="lay">'+Object.entries(AREAS).map(([k,a])=>`<button data-area="${k}" class="${k===AREA_ID?'on':''}">${a.name}</button>`).join('')+'</div>';
+  if(AREA.info){h+='<details class="ainfo"><summary>Szabályok és lavinahelyzet – '+AREA.name+'</summary><ul>'+AREA.info.rules.map(x=>'<li>'+x+'</li>').join('')+'</ul><p>'+AREA.info.links.map(([l,u])=>`<a href="${u}" target="_blank" rel="noopener">${l}</a>`).join(' · ')+'</p></details>';}
+  h+='<div class="sec">Saját útvonal</div>';
   h+=`<button class="ritem" data-r="planNew"><span class="badges"><span class="badge">${badge('-')}</span></span><span>Új útvonal tervezése<small>Pontok összekötése a saját sorrendedben</small></span></button>`;
   if(PLAN.wps.length>1)h+=`<button class="ritem${cur==='plan'?' on':''}" data-r="plan"><span class="badges"><span class="badge">${badge('Z')}</span></span><span>Utolsó saját útvonal<small>${PLAN.wps.map(w=>w.name).join(' → ').replace(/[<&>]/g,'')}</small></span></button>`;
-  const GROUPS=[['Feljutás gyalog',['g1','g2','g3']],['Feljutás sível (fókával)',['g2','s2']],['Lesiklás sível',['d1','d2','d3']],['Lesízés 860 m-ről (Nagy-Hideg-hegy)',['hj','hx','h2','hp']]];
+  const GROUPS=AREA.groups;
   for(const [gt,ks] of GROUPS){h+=`<div class="sec">${gt}</div>`;
   for(const k of ks){const syms=[...new Set(ORDER[k].map(x=>SEGS.find(s=>s.k===x).sym))];const len=ORDER[k].reduce((a,x)=>a+SEGS.find(s=>s.k===x).len,0);
     h+=`<button class="ritem${cur===k?' on':''}" data-r="${k}"><span class="badges">${syms.slice(0,3).map(s=>`<span class="badge">${badge(s)}</span>`).join('')}</span><span>${ROUTES[k][0]}<small>kb. ${fmtD(len)}</small></span></button>`;}}
   h+=`<button class="ritem${!cur?' on':''}" data-r="none"><span class="badges"></span><span>Szabad mód<small>Csak a helyzetem és a közeli jelzések</small></span></button>`;
   openModal('Útvonal választása',h);
+  $('mBody').querySelectorAll('[data-area]').forEach(b=>b.onclick=()=>{$('modal').hidden=true;if(b.dataset.area!==AREA_ID){switchArea(b.dataset.area);toast(AREA.name+' – válassz útvonalat!');setTimeout(routeMenu,400);}});
   $('mBody').querySelectorAll('.ritem').forEach(b=>b.onclick=()=>{const r=b.dataset.r;$('modal').hidden=true;
     if(r==='none')setRoute(null);else if(r==='planNew')planStart();else if(r==='plan')planBuildRoute(true);else setRoute(buildDescribed(r));});
 }
@@ -251,9 +277,9 @@ const ELEV=(()=>{
   const save=()=>{try{const ks=Object.keys(cache);if(ks.length>30000)ks.slice(0,ks.length-25000).forEach(k=>delete cache[k]);localStorage.setItem(LS,JSON.stringify(cache));}catch(e){}};
   const key=(la,lo)=>la.toFixed(4)+','+lo.toFixed(4);
   /* a leírt útvonalak beépített magasságai, rácsba rendezve */
-  const grid=new Map();const gk=(la,lo)=>Math.floor(la*500)+'_'+Math.floor(lo*350);
-  SEGS.forEach(s=>s.e.forEach(q=>{const k=gk(q[0],q[1]);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(q);}));
-  function local(la,lo){const a=Math.floor(la*500),b=Math.floor(lo*350);let best=null,bd=30;
+  let grid=new Map(),gridFor=null;const gk=(la,lo)=>Math.floor(la*500)+'_'+Math.floor(lo*350);
+  function ensureGrid(){if(gridFor===SEGS)return;grid=new Map();gridFor=SEGS;SEGS.forEach(s=>s.e.forEach(q=>{const k=gk(q[0],q[1]);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(q);}));}
+  function local(la,lo){ensureGrid();const a=Math.floor(la*500),b=Math.floor(lo*350);let best=null,bd=30;
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const arr=grid.get((a+i)+'_'+(b+j));if(!arr)continue;for(const q of arr){const d=dm([la,lo],q);if(d<bd){bd=d;best=q[2];}}}return best;}
   const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   async function om(keys){
@@ -294,11 +320,10 @@ const ELEV=(()=>{
 })();
 
 /* ====== útvonaltervező (OSM-hálózat, a leírt útvonalak előnyben) ====== */
-const BBOX='47.905,18.90,48.0,19.065';
 const OVERPASS=['https://overpass-api.de/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
-const QUERY=`[out:json][timeout:60];(way(${BBOX})[highway~"^(track|path|footway|unclassified|service|bridleway|residential|tertiary|secondary|living_street|cycleway|steps|pedestrian)$"];way(${BBOX})[railway~"^(abandoned|disused|razed)$"];)->.w;.w out geom qt;rel(bw.w)[route=hiking];out body qt;`;
+const queryFor=b=>`[out:json][timeout:60];(way(${b})[highway~"^(track|path|footway|unclassified|service|bridleway|residential|tertiary|secondary|living_street|cycleway|steps|pedestrian)$"];way(${b})[railway~"^(abandoned|disused|razed)$"];)->.w;.w out geom qt;rel(bw.w)[route=hiking];out body qt;`;
 let NET=null,netLoading=null;
-const PLAN={on:false,wps:store.get('planWps',[])};
+const PLAN={on:false,wps:[]};
 function osmcToSym(s){
   if(!s)return '';const p=s.split(':');const col={blue:'K',green:'Z',red:'P',yellow:'S'}[p[0]];if(!col)return '';
   const fg=(p[2]||'').split('_').slice(1).join('_'),txt=p[4]||'';
@@ -326,11 +351,11 @@ function markOnNet(){
 function loadNet(){
   if(NET)return Promise.resolve(NET);if(netLoading)return netLoading;
   netLoading=(async()=>{
-    const c=store.get('net_v2',null);if(c&&c.X){NET=c;markOnNet();return NET;}
+    const c=store.get('net_v3',null);if(c&&c.X&&c.area===AREA_ID){NET=c;markOnNet();return NET;}const forArea=AREA_ID;
     for(const ep of OVERPASS){try{
       const ac=new AbortController();const to=setTimeout(()=>ac.abort(),40000);
-      const r=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(QUERY),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ac.signal});clearTimeout(to);
-      if(!r.ok)throw 0;NET=buildNet(await r.json());store.set('net_v2',NET);markOnNet();return NET;}catch(e){}}
+      const r=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(queryFor(AREA.bbox)),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ac.signal});clearTimeout(to);
+      if(!r.ok)throw 0;const g=buildNet(await r.json());g.area=forArea;if(forArea!==AREA_ID)throw 0;NET=g;try{localStorage.removeItem('net_v2');}catch(e){}store.set('net_v3',NET);markOnNet();return NET;}catch(e){}}
     netLoading=null;throw new Error('net');
   })();return netLoading;
 }
@@ -368,7 +393,7 @@ function planDraw(){
 $('pUndo').onclick=()=>{PLAN.wps.pop();planDraw();};
 $('pClr').onclick=()=>{PLAN.wps=[];planDraw();};
 function planEnd(){PLAN.on=false;$('planbar').hidden=true;$('sheet').style.visibility='';map.getContainer().style.cursor='';planLayer.clearLayers();}
-$('pDone').onclick=()=>{if(PLAN.wps.length<2){toast('Legalább két pont kell.');return;}store.set('planWps',PLAN.wps.map(w=>({q:w.q,name:w.name})));planEnd();planBuildRoute(true);};
+$('pDone').onclick=()=>{if(PLAN.wps.length<2){toast('Legalább két pont kell.');return;}store.set('planWps_'+AREA_ID,PLAN.wps.map(w=>({q:w.q,name:w.name})));planEnd();planBuildRoute(true);};
 async function planBuildRoute(fit){
   try{await loadNet();}catch(e){toast('Az úthálózat nem érhető el (nincs internet?).');return;}
   const legs=planLegs();if(legs.some(l=>!l)){toast('Valamelyik pontot nem lehet úton elérni.');}
@@ -388,12 +413,14 @@ async function addElevation(route){
 }
 
 /* ====== indulás ====== */
-const saved=store.get('route',null);
+switchArea(store.get('area','borzsony'),true);
+{const old=store.get('route',null);if(old&&AREA_ID==='borzsony'&&store.get('route_borzsony',undefined)===undefined)store.set('route_borzsony',old);
+ const oldW=store.get('planWps',null);if(oldW&&!store.get('planWps_borzsony',null)){store.set('planWps_borzsony',oldW);if(AREA_ID==='borzsony')PLAN.wps=oldW;}}
+const saved=store.get('route_'+AREA_ID,null);
 if(saved&&ROUTES[saved])setRoute(buildDescribed(saved),true);
 else if(saved==='plan'&&PLAN.wps.length>1)planBuildRoute(true);
-else{setRoute(null);map.fitBounds(L.latLngBounds(SEGS.flatMap(s=>s.e.map(q=>[q[0],q[1]]))),{padding:[20,20]});}
 fitSheet();addEventListener('resize',fitSheet);
-const APP_VER='2026.12.02 – megbízhatóbb magassági adatok';
+const APP_VER='2026.12.18 – több síterep: Börzsöny, Lackenhof, Chopok';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtrl&&!reloaded){reloaded=true;location.reload();}});
