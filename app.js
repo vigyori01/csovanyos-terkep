@@ -420,7 +420,7 @@ const saved=store.get('route_'+AREA_ID,null);
 if(saved&&ROUTES[saved])setRoute(buildDescribed(saved),true);
 else if(saved==='plan'&&PLAN.wps.length>1)planBuildRoute(true);
 fitSheet();addEventListener('resize',fitSheet);
-const APP_VER='2026.12.18 – több síterep: Börzsöny, Lackenhof, Chopok';
+const APP_VER='2026.12.25 – új: Rax és Schneeberg';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtrl&&!reloaded){reloaded=true;location.reload();}});
